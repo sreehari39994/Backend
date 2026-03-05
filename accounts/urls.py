@@ -1,0 +1,12 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('signup/', views.signup, name='signup'),
+    path('login/', views.login, name='login'),
+    path('logout/', views.logout, name='logout'),
+    path("registerFace/", views.register_face),
+    path("verifyFace/", views. verify_face),
+    path("face/stats/", views.face_verification_stats, name="face_stats"),
+    path("face/toggle/", views.face_verification_toggle, name="face_toggle"),
+]
