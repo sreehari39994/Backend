@@ -121,7 +121,7 @@ def get_face_embedding(image_file):
                 "name": {"type": "string"},
                 "image": {"type": "string", "format": "binary"},
             },
-            "required": ["name", "image"],
+            "required": ["image"],
         }
     }
 )
@@ -133,7 +133,7 @@ def register_face(request):
     if not serializer.is_valid():
         return Response(serializer.errors, status=400)
 
-    name = serializer.validated_data["name"]
+    name = serializer.validated_data.get("name")
     image = serializer.validated_data["image"]
 
     embedding = get_face_embedding(image)
@@ -141,9 +141,11 @@ def register_face(request):
     if embedding is None:
         return Response({"error": "No face detected"}, status=400)
 
+    image.seek(0)
     Face_Encode.objects.create(
         name=name,
-        face_encoding=embedding.tolist()   
+        face_encoding=embedding.tolist(),
+        image=image,                     
     )
 
     return Response({"message": "Face registered successfully"})
@@ -188,13 +190,16 @@ def verify_face(request):
         stats.save(update_fields=["feild_kycs"])
         return Response({"match": False, "reason": "No face detected"})
 
-    all_faces = Face_Encode.objects.all()
+    all_faces = Face_Encode.objects.filter(is_active=True)
+
 
     for face in all_faces:
         stored_embedding = np.array(face.face_encoding)
         distance = cosine(input_embedding, stored_embedding)
 
         if distance < 0.4:
+            face.is_active = False
+            face.save(update_fields=["is_active"])
             stats.successful_kyc += 1
             stats.save(update_fields=["successful_kyc"])
             return Response({"match": True, "name": face.name})
@@ -237,3 +242,36 @@ def face_verification_toggle(request):
     stats.save(update_fields=["is_active", "updated_at"])
 
     return Response(FaceVerificationStatsSerializer(stats).data, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def list_registered_faces(request):
+    
+    qs = Face_Encode.objects.all().order_by("-id")
+
+    status_param = request.query_params.get("status")
+    if status_param == "active":
+        qs = qs.filter(is_active=True)
+    elif status_param == "inactive":
+        qs = qs.filter(is_active=False)
+
+    serializer = FaceEncodeSerializer(qs, many=True, context={"request": request})
+    return Response(serializer.data)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def delete_registered_face(request, face_id):
+   
+    try:
+        face = Face_Encode.objects.get(id=face_id)
+    except Face_Encode.DoesNotExist:
+        return Response({"detail": "Face record not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    
+    if face.image:
+        face.image.delete(save=False)
+
+    face.delete()
+    return Response({"message": "Face record deleted successfully."}, status=200)

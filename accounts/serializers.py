@@ -16,7 +16,7 @@ class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
 class RegisterFaceSerializer(serializers.Serializer):
-    name = serializers.CharField(max_length=100)
+    name = serializers.CharField(max_length=100, required=False, allow_null=True, allow_blank=True)
     image = serializers.ImageField()
 
 class VerifyFaceSerializer(serializers.Serializer):
@@ -36,3 +36,17 @@ class FaceVerificationStatsSerializer(serializers.ModelSerializer):
 
 class FaceVerificationToggleSerializer(serializers.Serializer):
     is_active = serializers.BooleanField()
+
+
+class FaceEncodeSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model  = Face_Encode
+        fields = ["id", "name", "is_active", "image_url", "created_at"]
+
+    def get_image_url(self, obj):
+        request = self.context.get("request")
+        if obj.image and request:
+            return request.build_absolute_uri(obj.image.url)
+        return None

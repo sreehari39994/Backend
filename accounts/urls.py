@@ -5,8 +5,10 @@ urlpatterns = [
     path('signup/', views.signup, name='signup'),
     path('login/', views.login, name='login'),
     path('logout/', views.logout, name='logout'),
-    path("registerFace/", views.register_face),
+    path("registerFace/", views.register_face,name="register-face"),
     path("verifyFace/", views. verify_face),
     path("face/stats/", views.face_verification_stats, name="face_stats"),
     path("face/toggle/", views.face_verification_toggle, name="face_toggle"),
+    path("faces/",views.list_registered_faces,  name="list-faces"),
+    path("faces/<int:face_id>/delete/", views.delete_registered_face, name="delete-face"),
 ]

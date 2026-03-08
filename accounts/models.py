@@ -2,8 +2,10 @@ from django.db import models
 
 
 class Face_Encode(models.Model):
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100, null=True, blank=True)
     face_encoding = models.JSONField()
+    image = models.ImageField(upload_to="kyc_faces/", null=True, blank=True)
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
