@@ -12,7 +12,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 import re
 
 
-
+@permission_classes([AllowAny])
 @extend_schema(request=SignupSerializer, responses={201: None})
 @api_view(['POST'])
 def signup(request):
