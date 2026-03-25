@@ -1,12 +1,17 @@
 from rest_framework import serializers
 
-from .models import Face_Encode, Face_Verification
+from .models import Face_Encode, Face_Verification, Student_Details
 
 
 class SignupSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=150)
     username = serializers.EmailField()  
     password = serializers.CharField(write_only=True, min_length=6)
+    admission_number = serializers.CharField(max_length=20)
+    def validate_admission_number(self, value):
+        if Student_Details.objects.filter(admission_number=value).exists():
+            raise serializers.ValidationError("Admission number already exists")
+        return value
 
 class LoginSerializer(serializers.Serializer):
     username = serializers.EmailField()
@@ -50,3 +55,7 @@ class FaceEncodeSerializer(serializers.ModelSerializer):
         if obj.image and request:
             return request.build_absolute_uri(obj.image.url)
         return None
+    
+
+class VerifyAdmissionSerializer(serializers.Serializer):
+    admission_number = serializers.CharField(max_length=20)

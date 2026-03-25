@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 
 
 class Face_Encode(models.Model):
@@ -21,3 +22,8 @@ class Face_Verification(models.Model):
 
     def __str__(self):
         return "Face Verification Stats"
+    
+class Student_Details(models.Model):
+     user= models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="student_details")
+     admission_number = models.CharField(max_length=20, unique=True)
+

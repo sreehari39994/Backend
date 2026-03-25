@@ -6,9 +6,10 @@ from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import status
 from .serializers import *
-from .models import Face_Encode, Face_Verification
+from .models import Face_Encode, Face_Verification, Student_Details
 from drf_spectacular.utils import extend_schema
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.db import transaction
 import re
 
 
@@ -17,38 +18,50 @@ import re
 @api_view(['POST'])
 def signup(request):
     serializer = SignupSerializer(data=request.data)
-   
+
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     name = serializer.validated_data['name']
     email = serializer.validated_data['username']
     password = serializer.validated_data['password']
+    admission_number = serializer.validated_data['admission_number']
 
-    
     if User.objects.filter(username=email).exists():
         return Response(
             {"warning": "User already exists"},
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    User.objects.create_user(
-        username=email,
-        email=email,
-        password=password,
-        first_name=name
-    )
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=email,
+                email=email,
+                password=password,
+                first_name=name
+            )
 
-    return Response(
-        {"message": "User created successfully"},
-        status=status.HTTP_201_CREATED
-    )
+            Student_Details.objects.create(
+                user=user,
+                admission_number=admission_number
+            )
 
+        return Response(
+            {"message": "User created successfully"},
+            status=status.HTTP_201_CREATED
+        )
+
+    except Exception as e:
+        return Response(
+            {"error": str(e)},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+
+@api_view(['POST'])
 @permission_classes([AllowAny])
 @extend_schema(request=LoginSerializer, responses={200: None})
-@api_view(['POST'])
 def login(request):
-    print(request.data)
     serializer = LoginSerializer(data=request.data)
 
     if not serializer.is_valid():
@@ -66,8 +79,6 @@ def login(request):
         )
 
     refresh = RefreshToken.for_user(user)
-    
-
     refresh['name'] = user.first_name
     refresh['is_superuser'] = user.is_superuser
 
@@ -275,3 +286,32 @@ def delete_registered_face(request, face_id):
 
     face.delete()
     return Response({"message": "Face record deleted successfully."}, status=200)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def verify_admission_number(request):
+    serializer = VerifyAdmissionSerializer(data=request.data)
+
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    entered_admission_number = serializer.validated_data["admission_number"]
+
+    try:
+        student_details = Student_Details.objects.get(user=request.user)
+    except Student_Details.DoesNotExist:
+        return Response(
+            {"error": "Student details not found for this user"},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    if student_details.admission_number != entered_admission_number:
+        return Response(
+            {"error": "Admission number does not match"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    return Response(
+        {"message": "Admission number verified successfully"},
+        status=status.HTTP_200_OK
+    )
